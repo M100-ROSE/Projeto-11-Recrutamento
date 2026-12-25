@@ -15,17 +15,15 @@ app.use(morgan('dev'));
 app.use(express.json());
 
 // Conexão com banco de dados
-mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/erp_db')
+mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/recrutamento_db')
   .then(() => console.log('✅ Conectado ao MongoDB'))
   .catch((err) => console.error('❌ Erro ao conectar ao MongoDB:', err));
 
 // Rotas
 app.use('/api/auth', require('./src/routes/auth'));
 app.use('/api/estoque', require('./src/routes/estoque'));
-app.use('/api/vendas', require('./src/routes/vendas'));
-app.use('/api/financeiro', require('./src/routes/financeiro'));
-app.use('/api/relatorios', require('./src/routes/relatorios'));
-app.use('/api/usuarios', require('./src/routes/usuarios'));
+app.use('/api/jobs', require('./src/routes/jobs'));
+app.use('/api/candidates', require('./src/routes/candidates'));
 
 // Rota de saúde
 app.get('/api/health', (req, res) => {
