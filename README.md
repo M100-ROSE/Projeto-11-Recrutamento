@@ -1,10 +1,10 @@
-# Plataforma de Recrutamento - Projeto 11
+﻿# Plataforma de Recrutamento - Projeto 11
 
 ## Descrição
 Plataforma completa de recrutamento com módulos de **Vagas, Candidatos, Candidaturas e Seleção**.
 
 ## Tecnologias
-- **Frontend:** React 18 + Bootstrap 5
+- **Frontend:** React 18 + CSS próprio
 - **Backend:** Node.js + Express + MongoDB (Mongoose)
 - **API:** RESTful com JWT
 - **Testes:** Jest + Supertest
