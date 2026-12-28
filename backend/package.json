@@ -1,7 +1,7 @@
 {
   "name": "projeto-11-recrutamento-backend",
   "version": "1.0.0",
-  "description": "Recrutamento — vagas, candidatos e cálculo de match.",
+  "description": "Recrutamento — API Express para vagas, candidatos, candidaturas e estoque.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

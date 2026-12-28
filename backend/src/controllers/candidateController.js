@@ -1,71 +1,79 @@
 const Candidate = require('../models/candidateModel');
+const { isValidObjectId, pick, handleError } = require('../utils/http');
 
-// GET /api/candidates - Listar todos os candidatos
+const CANDIDATE_FIELDS = ['name', 'email', 'phone', 'skills', 'experience', 'cv', 'status'];
+
 exports.getAll = async (req, res) => {
   try {
     const { status } = req.query;
-    let query = {};
-    if (status) {
-      query.status = status;
-    }
+    const query = {};
+    if (status) query.status = status;
+
     const candidates = await Candidate.find(query).sort({ name: 1 });
-    res.json(candidates);
+    return res.json(candidates);
   } catch (error) {
-    res.status(500).json({ error: 'Erro ao listar candidatos' });
+    return handleError(res, error, 'Erro ao listar candidatos');
   }
 };
 
-// GET /api/candidates/:id - Buscar candidato por ID
 exports.getById = async (req, res) => {
   try {
     const { id } = req.params;
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({ error: 'ID inválido' });
+    }
     const candidate = await Candidate.findById(id);
     if (!candidate) {
       return res.status(404).json({ error: 'Candidato não encontrado' });
     }
-    res.json(candidate);
+    return res.json(candidate);
   } catch (error) {
-    res.status(500).json({ error: 'Erro ao buscar candidato' });
+    return handleError(res, error, 'Erro ao buscar candidato');
   }
 };
 
-// POST /api/candidates - Criar candidato
 exports.create = async (req, res) => {
   try {
-    const candidateData = req.body;
-    const candidate = new Candidate(candidateData);
+    const candidate = new Candidate(pick(req.body, CANDIDATE_FIELDS));
     const saved = await candidate.save();
-    res.status(201).json(saved);
+    return res.status(201).json(saved);
   } catch (error) {
-    res.status(400).json({ error: error.message });
+    return handleError(res, error, 'Erro ao criar candidato');
   }
 };
 
-// PUT /api/candidates/:id - Atualizar candidato
 exports.update = async (req, res) => {
   try {
     const { id } = req.params;
-    const updateData = req.body;
-    const candidate = await Candidate.findByIdAndUpdate(id, updateData, { new: true, runValidators: true });
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({ error: 'ID inválido' });
+    }
+    const candidate = await Candidate.findByIdAndUpdate(
+      id,
+      pick(req.body, CANDIDATE_FIELDS),
+      { new: true, runValidators: true }
+    );
     if (!candidate) {
       return res.status(404).json({ error: 'Candidato não encontrado' });
     }
-    res.json(candidate);
+    return res.json(candidate);
   } catch (error) {
-    res.status(400).json({ error: error.message });
+    return handleError(res, error, 'Erro ao atualizar candidato');
   }
 };
 
-// DELETE /api/candidates/:id - Remover candidato
 exports.remove = async (req, res) => {
   try {
     const { id } = req.params;
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({ error: 'ID inválido' });
+    }
     const candidate = await Candidate.findByIdAndDelete(id);
     if (!candidate) {
       return res.status(404).json({ error: 'Candidato não encontrado' });
     }
-    res.json({ message: 'Candidato removido com sucesso' });
+    return res.json({ message: 'Candidato removido com sucesso' });
   } catch (error) {
-    res.status(500).json({ error: 'Erro ao remover candidato' });
+    return handleError(res, error, 'Erro ao remover candidato');
   }
 };
