@@ -1,71 +1,88 @@
 const Job = require('../models/jobModel');
+const { isValidObjectId, pick, handleError } = require('../utils/http');
 
-// GET /api/jobs - Listar todas as vagas
+const JOB_FIELDS = [
+  'title',
+  'description',
+  'company',
+  'location',
+  'type',
+  'salary',
+  'requirements',
+  'benefits',
+  'status',
+];
+
 exports.getAll = async (req, res) => {
   try {
     const { status } = req.query;
-    let query = {};
-    if (status) {
-      query.status = status;
-    }
+    const query = {};
+    if (status) query.status = status;
+
     const jobs = await Job.find(query).sort({ title: 1 });
-    res.json(jobs);
+    return res.json(jobs);
   } catch (error) {
-    res.status(500).json({ error: 'Erro ao listar vagas' });
+    return handleError(res, error, 'Erro ao listar vagas');
   }
 };
 
-// GET /api/jobs/:id - Buscar vaga por ID
 exports.getById = async (req, res) => {
   try {
     const { id } = req.params;
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({ error: 'ID inválido' });
+    }
     const job = await Job.findById(id);
     if (!job) {
       return res.status(404).json({ error: 'Vaga não encontrada' });
     }
-    res.json(job);
+    return res.json(job);
   } catch (error) {
-    res.status(500).json({ error: 'Erro ao buscar vaga' });
+    return handleError(res, error, 'Erro ao buscar vaga');
   }
 };
 
-// POST /api/jobs - Criar vaga
 exports.create = async (req, res) => {
   try {
-    const jobData = req.body;
-    const job = new Job(jobData);
+    const job = new Job(pick(req.body, JOB_FIELDS));
     const saved = await job.save();
-    res.status(201).json(saved);
+    return res.status(201).json(saved);
   } catch (error) {
-    res.status(400).json({ error: error.message });
+    return handleError(res, error, 'Erro ao criar vaga');
   }
 };
 
-// PUT /api/jobs/:id - Atualizar vaga
 exports.update = async (req, res) => {
   try {
     const { id } = req.params;
-    const updateData = req.body;
-    const job = await Job.findByIdAndUpdate(id, updateData, { new: true, runValidators: true });
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({ error: 'ID inválido' });
+    }
+    const job = await Job.findByIdAndUpdate(id, pick(req.body, JOB_FIELDS), {
+      new: true,
+      runValidators: true,
+    });
     if (!job) {
       return res.status(404).json({ error: 'Vaga não encontrada' });
     }
-    res.json(job);
+    return res.json(job);
   } catch (error) {
-    res.status(400).json({ error: error.message });
+    return handleError(res, error, 'Erro ao atualizar vaga');
   }
 };
 
-// DELETE /api/jobs/:id - Remover vaga
 exports.remove = async (req, res) => {
   try {
     const { id } = req.params;
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({ error: 'ID inválido' });
+    }
     const job = await Job.findByIdAndDelete(id);
     if (!job) {
       return res.status(404).json({ error: 'Vaga não encontrada' });
     }
-    res.json({ message: 'Vaga removida com sucesso' });
+    return res.json({ message: 'Vaga removida com sucesso' });
   } catch (error) {
-    res.status(500).json({ error: 'Erro ao remover vaga' });
+    return handleError(res, error, 'Erro ao remover vaga');
   }
 };

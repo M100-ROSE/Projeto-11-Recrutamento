@@ -1,14 +1,19 @@
 const Job = require('../models/jobModel');
 const Candidate = require('../models/candidateModel');
 const Application = require('../models/applicationModel');
+const { isValidObjectId, pick, handleError } = require('../utils/http');
 
-// POST /api/applications - Criar candidatura
+const APPLICATION_UPDATE_FIELDS = ['status', 'message'];
+
 exports.create = async (req, res) => {
   try {
-    const { job, candidate, message } = req.body;
+    const { job, candidate, message } = req.body || {};
 
     if (!job || !candidate) {
       return res.status(400).json({ error: 'job e candidate são obrigatórios' });
+    }
+    if (!isValidObjectId(job) || !isValidObjectId(candidate)) {
+      return res.status(400).json({ error: 'job e candidate devem ser IDs válidos' });
     }
 
     const jobDoc = await Job.findById(job);
@@ -32,75 +37,89 @@ exports.create = async (req, res) => {
 
     const application = new Application({ job, candidate, message });
     const saved = await application.save();
-    res.status(201).json(saved);
+    return res.status(201).json(saved);
   } catch (error) {
-    res.status(400).json({ error: error.message });
+    return handleError(res, error, 'Erro ao criar candidatura');
   }
 };
 
-// GET /api/applications - Listar candidaturas (filtros opcionais por job ou candidate)
 exports.getAll = async (req, res) => {
   try {
     const { job, candidate } = req.query;
-    let query = {};
+    const query = {};
     if (job) {
+      if (!isValidObjectId(job)) {
+        return res.status(400).json({ error: 'ID da vaga inválido' });
+      }
       query.job = job;
     }
     if (candidate) {
+      if (!isValidObjectId(candidate)) {
+        return res.status(400).json({ error: 'ID do candidato inválido' });
+      }
       query.candidate = candidate;
     }
+
     const applications = await Application.find(query)
       .populate('job', 'title company location status')
       .populate('candidate', 'name email status')
       .sort({ appliedAt: -1 });
-    res.json(applications);
+    return res.json(applications);
   } catch (error) {
-    res.status(500).json({ error: 'Erro ao listar candidaturas' });
+    return handleError(res, error, 'Erro ao listar candidaturas');
   }
 };
 
-// GET /api/applications/:id - Buscar candidatura por ID
 exports.getById = async (req, res) => {
   try {
     const { id } = req.params;
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({ error: 'ID inválido' });
+    }
     const application = await Application.findById(id)
       .populate('job', 'title company location status')
       .populate('candidate', 'name email status');
     if (!application) {
       return res.status(404).json({ error: 'Candidatura não encontrada' });
     }
-    res.json(application);
+    return res.json(application);
   } catch (error) {
-    res.status(500).json({ error: 'Erro ao buscar candidatura' });
+    return handleError(res, error, 'Erro ao buscar candidatura');
   }
 };
 
-// PUT /api/applications/:id - Atualizar candidatura (status, mensagem)
 exports.update = async (req, res) => {
   try {
     const { id } = req.params;
-    const updateData = req.body;
-
-    const application = await Application.findByIdAndUpdate(id, updateData, { new: true, runValidators: true });
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({ error: 'ID inválido' });
+    }
+    const application = await Application.findByIdAndUpdate(
+      id,
+      pick(req.body, APPLICATION_UPDATE_FIELDS),
+      { new: true, runValidators: true }
+    );
     if (!application) {
       return res.status(404).json({ error: 'Candidatura não encontrada' });
     }
-    res.json(application);
+    return res.json(application);
   } catch (error) {
-    res.status(400).json({ error: error.message });
+    return handleError(res, error, 'Erro ao atualizar candidatura');
   }
 };
 
-// DELETE /api/applications/:id - Remover candidatura
 exports.remove = async (req, res) => {
   try {
     const { id } = req.params;
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({ error: 'ID inválido' });
+    }
     const application = await Application.findByIdAndDelete(id);
     if (!application) {
       return res.status(404).json({ error: 'Candidatura não encontrada' });
     }
-    res.json({ message: 'Candidatura removida com sucesso' });
+    return res.json({ message: 'Candidatura removida com sucesso' });
   } catch (error) {
-    res.status(500).json({ error: 'Erro ao remover candidatura' });
+    return handleError(res, error, 'Erro ao remover candidatura');
   }
 };
