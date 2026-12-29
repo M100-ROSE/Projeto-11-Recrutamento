@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 
-jest.setTimeout(20000);
+jest.setTimeout(120000);
 
 describe('Recrutamento - Estrutura do servidor', () => {
   it('deve exportar o app Express e a função de conexão MongoDB', () => {
@@ -10,12 +10,13 @@ describe('Recrutamento - Estrutura do servidor', () => {
   });
 });
 
-const describeIntegration = process.env.MONGO_URI ? describe : describe.skip;
-
-describeIntegration('Recrutamento - API Express com MongoDB', () => {
+describe('Recrutamento - API Express com MongoDB', () => {
   const mongoose = require('mongoose');
   const { app, connectDb } = require('../server');
+  const { createAdmin } = require('../scripts/create-admin');
+  const { startMongo } = require('./helpers/mongo');
 
+  let mongo;
   let server;
   let baseUrl;
   let token;
@@ -41,18 +42,27 @@ describeIntegration('Recrutamento - API Express com MongoDB', () => {
 
   beforeAll(async () => {
     process.env.JWT_SECRET = process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex');
-    await connectDb(process.env.MONGO_URI);
+    mongo = await startMongo();
+    await connectDb(mongo.uri);
     await mongoose.connection.dropDatabase();
+    await createAdmin({ name: 'Admin Teste', email: 'admin@teste.com', password: 'senha123' });
     server = await new Promise((resolve, reject) => {
       const s = app.listen(0, '127.0.0.1', () => resolve(s));
       s.on('error', reject);
     });
     baseUrl = `http://127.0.0.1:${server.address().port}`;
+    const login = await request('POST', '/api/auth/login', {
+      authToken: null,
+      payload: { email: 'admin@teste.com', password: 'senha123' },
+    });
+    expect(login.statusCode).toBe(200);
+    token = login.result.token;
   });
 
   afterAll(async () => {
     if (server) await new Promise((resolve) => server.close(resolve));
     await mongoose.disconnect();
+    if (mongo) await mongo.stop();
   });
 
   it('responde health, registra/autentica e protege rotas', async () => {
@@ -90,10 +100,9 @@ describeIntegration('Recrutamento - API Express com MongoDB', () => {
     expect(registered.result.user).toMatchObject({
       name: 'Recrutador Teste',
       email: 'recrutador@teste.com',
-      role: 'gerente',
+      role: 'cliente',
     });
     expect(registered.result.user.password).toBeUndefined();
-    token = registered.result.token;
 
     const duplicate = await request('POST', '/api/auth/register', {
       authToken: null,
@@ -122,6 +131,46 @@ describeIntegration('Recrutamento - API Express com MongoDB', () => {
 
     const invalidToken = await request('GET', '/api/vagas', { authToken: 'invalido' });
     expect(invalidToken.statusCode).toBe(401);
+  });
+
+  it('nega acesso por papel e só admin altera papéis', async () => {
+    const registered = await request('POST', '/api/auth/register', {
+      authToken: null,
+      payload: {
+        name: 'Cliente Invasor',
+        email: 'cliente@teste.com',
+        password: 'senha123',
+        role: 'admin',
+      },
+    });
+    expect(registered.statusCode).toBe(201);
+    expect(registered.result.user.role).toBe('cliente');
+    const clienteToken = registered.result.token;
+    const clienteId = registered.result.user.id;
+
+    // Cliente pode ver vagas, mas não dados internos nem escrever.
+    expect((await request('GET', '/api/vagas', { authToken: clienteToken })).statusCode).toBe(200);
+    expect((await request('GET', '/api/candidatos', { authToken: clienteToken })).statusCode).toBe(403);
+    expect((await request('GET', '/api/candidaturas', { authToken: clienteToken })).statusCode).toBe(403);
+    expect((await request('GET', '/api/estoque', { authToken: clienteToken })).statusCode).toBe(403);
+    expect(
+      (await request('POST', '/api/vagas', {
+        authToken: clienteToken,
+        payload: { title: 'Bloqueada', description: 'Não deve criar' },
+      })).statusCode
+    ).toBe(403);
+
+    const selfPromote = await request('PUT', `/api/auth/users/${clienteId}/role`, {
+      authToken: clienteToken,
+      payload: { role: 'admin' },
+    });
+    expect(selfPromote.statusCode).toBe(403);
+
+    const adminPromote = await request('PUT', `/api/auth/users/${clienteId}/role`, {
+      payload: { role: 'funcionario' },
+    });
+    expect(adminPromote.statusCode).toBe(200);
+    expect(adminPromote.result.role).toBe('funcionario');
   });
 
   it('executa CRUD de vagas', async () => {
